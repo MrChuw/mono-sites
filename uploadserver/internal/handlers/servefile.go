@@ -34,6 +34,7 @@ func ServeFileHandler(client *bun.DB) http.HandlerFunc {
 				return
 			}
 		}
+		filePath = cleanRequestPath(filePath)
 
 		umami.Instance.TrackPageViewAsync(r, "Asset View: "+filePath, "/"+filePath)
 		fullPath := filepath.Join(config.UploadDir, filepath.FromSlash(filePath))

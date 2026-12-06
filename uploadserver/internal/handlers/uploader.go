@@ -85,9 +85,18 @@ func UploadFileHandler(client *bun.DB, cleanMetadata bool) http.HandlerFunc {
 		}
 		slog.Debug("applied tags to file", "tags", tagNames)
 
-		targetDir := config.UploadDir
+		absUploadDir, err := filepath.Abs(config.UploadDir)
+		if err != nil {
+			slog.Error("failed to resolve upload directory", "error", err)
+			http.Error(w, "Internal server error", http.StatusInternalServerError)
+			return
+		}
+
+		targetDir := absUploadDir
 		if subfolder != "" {
-			targetDir = filepath.Join(config.UploadDir, subfolder)
+			// The subfolder came from a request header; bound ".." at the root
+			// before using the result in filesystem calls.
+			targetDir = filepath.Clean("/" + filepath.Join(absUploadDir, subfolder))
 		}
 		if err := os.MkdirAll(targetDir, 0755); err != nil {
 			slog.Error("failed to create target directory", "path", targetDir, "error", err)
@@ -99,12 +108,24 @@ func UploadFileHandler(client *bun.DB, cleanMetadata bool) http.HandlerFunc {
 		var finalPath string
 		tokenLength := config.InitialTokenLength
 		for {
-			randName := utils.SecureRandomString(tokenLength) + ext
-			finalPath = filepath.Join(targetDir, randName)
-			if _, err := os.Stat(finalPath); os.IsNotExist(err) {
+			randName := utils.SecureRandomString(tokenLength)
+			// ext comes from the uploaded filename, so clean the joined path
+			// before it reaches any filesystem call.
+			candidate := filepath.Clean("/" + filepath.Join(targetDir, randName+ext))
+			if _, err := os.Stat(candidate); os.IsNotExist(err) {
+				finalPath = candidate
 				break
 			}
 			tokenLength++
+		}
+		// The extension comes from the uploaded filename, so confirm the
+		// generated destination still lives inside the upload tree.
+		if finalRel, err := filepath.Rel(absUploadDir, finalPath); err == nil && filepath.IsLocal(finalRel) {
+			finalPath = filepath.Join(absUploadDir, finalRel)
+		} else {
+			slog.Error("generated destination escaped the upload directory", "path", finalPath)
+			http.Error(w, "Invalid destination", http.StatusBadRequest)
+			return
 		}
 		slog.Debug("generated unique destination path", "path", finalPath)
 
@@ -276,18 +297,30 @@ func UploadFileHandler(client *bun.DB, cleanMetadata bool) http.HandlerFunc {
 		existing, err := db.GetFileByHash(ctx, client, fileHash)
 		if err == nil && existing != nil {
 			slog.Debug("hash match found in database, attempting hardlink deduplication")
-			if _, err := os.Stat(existing.SavedPath); err == nil {
-				if err := os.Link(existing.SavedPath, finalPath); err == nil {
-					os.Remove(tmpFileName)
-					tmpFileName = ""
-					_ = os.Chmod(finalPath, 0755)
-					deduplicated = "true"
-					slog.Debug("file successfully deduplicated", "linked_to", existing.SavedPath)
+			// SavedPath was originally derived from a request, so never trust it
+			// to stay inside the upload tree before using it as a hardlink source.
+			sourcePath := existing.SavedPath
+			if !filepath.IsAbs(sourcePath) {
+				sourcePath = filepath.Join(absUploadDir, sourcePath)
+			}
+			relSource, relErr := filepath.Rel(absUploadDir, sourcePath)
+			if relErr == nil && filepath.IsLocal(relSource) {
+				sourcePath = filepath.Join(absUploadDir, relSource)
+				if _, err := os.Stat(sourcePath); err == nil {
+					if err := os.Link(sourcePath, finalPath); err == nil {
+						os.Remove(tmpFileName)
+						tmpFileName = ""
+						_ = os.Chmod(finalPath, 0755)
+						deduplicated = "true"
+						slog.Debug("file successfully deduplicated", "linked_to", sourcePath)
+					} else {
+						slog.Debug("hardlink creation failed, proceeding with regular save", "error", err)
+					}
 				} else {
-					slog.Debug("hardlink creation failed, proceeding with regular save", "error", err)
+					slog.Debug("existing path from database missing on disk", "path", sourcePath)
 				}
 			} else {
-				slog.Debug("existing path from database missing on disk", "path", existing.SavedPath)
+				slog.Warn("dedup source path is outside the upload directory", "path", existing.SavedPath)
 			}
 		}
 

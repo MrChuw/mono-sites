@@ -284,6 +284,55 @@ func TestUploadDeduplicates(t *testing.T) {
 	}
 }
 
+func TestUploadDedupRejectsPathOutsideUploadDir(t *testing.T) {
+	ctx := context.Background()
+	client := setupService(t)
+	if _, err := db.CreateAndInsertAPIKey(ctx, client, "k1", "alice", db.RoleNormal, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	content := []byte("dedup-outside-upload-dir")
+	sum := sha256.Sum256(content)
+	outside := filepath.Join(t.TempDir(), "outside.txt")
+	if err := os.WriteFile(outside, content, 0644); err != nil {
+		t.Fatal(err)
+	}
+	row := &db.UploadedFile{
+		Filename:      "outside.txt",
+		SavedPath:     outside,
+		FileSize:      int64(len(content)),
+		FileHash:      hex.EncodeToString(sum[:]),
+		IPAddress:     "127.0.0.1",
+		Country:       "XX",
+		DeletionToken: "outside-token",
+	}
+	if _, err := client.NewInsert().Model(row).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := uploadRequest(t, client, "/api/upload", "k1", "", "a.txt", content, false)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("upload: %d %s", rec.Code, rec.Body.String())
+	}
+	res := decodeResponse(t, rec)
+	if res["deduplicated"] != "false" {
+		t.Fatalf("dedup must not use a path outside the upload tree: %v", res)
+	}
+
+	url, _ := res["url"].(string)
+	uploaded, err := os.Stat(filepath.Join(config.UploadDir, filepath.Base(url)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	outsideInfo, err := os.Stat(outside)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if os.SameFile(uploaded, outsideInfo) {
+		t.Fatal("uploaded file was hardlinked to a path outside the upload directory")
+	}
+}
+
 func TestUploadOversizeRejected(t *testing.T) {
 	ctx := context.Background()
 	client := setupService(t)
