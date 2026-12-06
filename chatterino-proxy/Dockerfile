@@ -9,7 +9,9 @@ RUN go mod download
 
 COPY . .
 
-RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o proxy .
+ARG VERSION=dev
+
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s -X proxy/internal/config.BuildVersion=${VERSION}" -o proxy .
 
 # --- Stage 2: Imagem Final ZERADA (scratch) ---
 FROM scratch

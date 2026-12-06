@@ -10,6 +10,10 @@ import (
 	"time"
 )
 
+// BuildVersion is injected from the release tag at build time via -ldflags.
+// Local builds without the flag keep "dev".
+var BuildVersion = "dev"
+
 type InstanceConfig struct {
 	Maintainer        string  `json:"maintainer,omitempty"`
 	Message           string  `json:"message,omitempty"`
@@ -90,7 +94,7 @@ type Config struct {
 func NewConfig() *Config {
 	return &Config{
 		InstanceConfig: InstanceConfig{
-			UserAgent:         "chatterino-proxy/1.1.4",
+			UserAgent:         "chatterino-proxy/" + BuildVersion,
 			HeartbeatInterval: 30,
 			Timeout:           30.0,
 			HealthTimeout:     5.0,

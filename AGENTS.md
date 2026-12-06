@@ -55,7 +55,8 @@ directory and pushes `ghcr.io/mrchuw/<service>:<version>` (plus `:latest`).
 - **A tag push publishes an image** — so creating tags is part of the
   commit/publish discipline: only when the user asks, and the user pushes.
 - Versions live **only in git tags**; there is no version constant in the
-  code to bump (one drift exception — see the service files).
+  code to bump; where a service needs a version at runtime it is injected
+  from the tag at build time (see the service files).
 - The workflow still runs a legacy `git submodule update --init` step from the
   era when services were submodules — it's a harmless no-op now; leave it.
 

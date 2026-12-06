@@ -67,11 +67,13 @@ Override with env `PROXY_CONFIG=/path/to/config.json`.
 | `maintainer`        | `""`                     | Instance maintainer                   |
 | `message`           | `""`                     | Custom message                        |
 | `description`       | `""`                     | Instance description                  |
-| `userAgent`         | `chatterino-proxy/1.1.4` | User‑Agent sent to upstreams          |
+| `userAgent`         | `chatterino-proxy/X.X.X` | User‑Agent sent to upstreams          |
 | `heartbeatInterval` | `30`                     | Health‑check interval (seconds)       |
 | `timeout`           | `30`                     | Upstream request timeout (seconds)    |
 | `healthTimeout`     | `5`                      | Health‑check timeout (seconds)        |
 | `race`              | `false`                  | Global race mode                      |
+
+The User-Agent version is injected from the release tag at build time, so tagged images report that version (local builds report `dev`). An explicit `userAgent` in `config.json` still overrides it.
 
 ### Upstream Settings
 

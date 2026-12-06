@@ -53,6 +53,8 @@ jobs:
                   context: ./${{ steps.info.outputs.service_name }}
                   platforms: linux/amd64,linux/arm64
                   push: true
+                  build-args: |
+                      VERSION=${{ steps.info.outputs.version }}
                   tags: |
                       ghcr.io/${{ steps.owner.outputs.owner }}/${{ steps.info.outputs.service_name }}:latest
                       ghcr.io/${{ steps.owner.outputs.owner }}/${{ steps.info.outputs.service_name }}:${{ steps.info.outputs.version }}

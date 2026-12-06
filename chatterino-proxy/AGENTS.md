@@ -23,10 +23,10 @@ is a user decision.
 
 ## Quirks — document, don't silently "fix"
 
-- The default User-Agent in `internal/config/config.go` hardcodes
-  `chatterino-proxy/1.1.4` while the latest tag is `v1.1.5` — known drift.
-  Bump that string only when the user asks for a release that warrants it, and
-  note it in the commit.
+- The User-Agent version is injected at build time from the release tag via
+  `-ldflags` (`ARG VERSION` in the Dockerfile, `build-args` in the tag-triggered
+  workflow). Local builds report `dev`. Keep the `-X` path in sync with the
+  module name if it ever changes; no manual version bumps.
 - Dockerfile `EXPOSE` says 8080, but the service listens on `PORT` (default
   8000). `EXPOSE` is cosmetic here — don't mass-correct it.
 - READMEs are the only documentation and the user writes them casually — keep
