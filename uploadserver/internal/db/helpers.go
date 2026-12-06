@@ -111,8 +111,8 @@ func GetFilesByAPIKey(ctx context.Context, dbConn *bun.DB, apiKeyID uint, limit,
 		Model(&files).
 		Where("api_key_id = ?", apiKeyID).
 		Order("uploaded_at DESC").
-		Limit(limit).
-		Offset(offset).
+		Limit(int64(limit)).
+		Offset(int64(offset)).
 		Scan(ctx)
 
 	return files, err
@@ -483,7 +483,7 @@ func GetTopFiles(ctx context.Context, dbConn bun.IDB, limit int) ([]FileStat, er
 	err := dbConn.NewSelect().
 		Model((*FileStat)(nil)).
 		Order("bytes_out DESC").
-		Limit(limit).
+		Limit(int64(limit)).
 		Scan(ctx, &rows)
 	return rows, err
 }
@@ -534,7 +534,7 @@ func CountOtherFilesSharingPath(ctx context.Context, dbConn bun.IDB, path string
 		Model((*UploadedFile)(nil)).
 		Where("saved_path = ? AND id != ?", path, currentFileID).
 		Count(ctx)
-	return count, err
+	return int(count), err
 }
 
 func InsertDeletedFileLog(ctx context.Context, dbConn bun.IDB, file *UploadedFile, trashPath string) error {
@@ -692,7 +692,7 @@ func GetUserActiveMetrics(ctx context.Context, dbConn bun.IDB, keyIDs []uint, fi
 		return 0, 0, 0, err
 	}
 
-	return activeCount, activeSize, avgSize, nil
+	return int(activeCount), activeSize, avgSize, nil
 }
 
 func GetDeletedLogsByFilters(ctx context.Context, dbConn bun.IDB, filters map[string]any) ([]DeletedFileLog, error) {
@@ -766,5 +766,5 @@ func GetGlobalDeletedCount(ctx context.Context, dbConn bun.IDB) (int, error) {
 	count, err := dbConn.NewSelect().
 		Model((*DeletedFileLog)(nil)).
 		Count(ctx)
-	return count, err
+	return int(count), err
 }
