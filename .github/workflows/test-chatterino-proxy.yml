@@ -1,0 +1,39 @@
+name: Test chatterino-proxy
+on:
+    push:
+        paths:
+            - "chatterino-proxy/**"
+            - ".github/workflows/test-chatterino-proxy.yml"
+    pull_request:
+        paths:
+            - "chatterino-proxy/**"
+            - ".github/workflows/test-chatterino-proxy.yml"
+
+jobs:
+    test:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+        defaults:
+            run:
+                working-directory: chatterino-proxy
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+              with:
+                  submodules: false
+
+            - name: Set up Go
+              uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+              with:
+                  go-version-file: chatterino-proxy/go.mod
+                  cache-dependency-path: chatterino-proxy/go.sum
+
+            - name: Build
+              run: go build ./...
+
+            - name: Vet
+              run: go vet ./...
+
+            - name: Test
+              run: go test ./... -count=1

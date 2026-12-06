@@ -1,0 +1,28 @@
+version: 2
+updates:
+    - package-ecosystem: gomod
+      directory: /uploadserver
+      schedule:
+          interval: weekly
+      groups:
+          go-dependencies:
+              patterns:
+                  - "*"
+
+    - package-ecosystem: gomod
+      directory: /chatterino-proxy
+      schedule:
+          interval: weekly
+      groups:
+          go-dependencies:
+              patterns:
+                  - "*"
+
+    - package-ecosystem: github-actions
+      directory: /
+      schedule:
+          interval: weekly
+      groups:
+          actions:
+              patterns:
+                  - "*"

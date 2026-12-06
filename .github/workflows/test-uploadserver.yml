@@ -1,0 +1,44 @@
+name: Test uploadserver
+on:
+    push:
+        paths:
+            - "uploadserver/**"
+            - ".github/workflows/test-uploadserver.yml"
+    pull_request:
+        paths:
+            - "uploadserver/**"
+            - ".github/workflows/test-uploadserver.yml"
+
+jobs:
+    test:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+        defaults:
+            run:
+                working-directory: uploadserver
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+              with:
+                  submodules: false
+
+            - name: Set up Go
+              uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+              with:
+                  go-version-file: uploadserver/go.mod
+                  cache-dependency-path: uploadserver/go.sum
+
+            - name: Install media tools
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y ffmpeg libimage-exiftool-perl libvips-tools
+
+            - name: Build
+              run: go build ./...
+
+            - name: Vet
+              run: go vet ./...
+
+            - name: Test
+              run: go test ./... -count=1

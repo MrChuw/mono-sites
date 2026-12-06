@@ -55,6 +55,13 @@ directory and pushes `ghcr.io/mrchuw/<service>:<version>` (plus `:latest`).
 
 - **A tag push publishes an image** — so creating tags is part of the
   commit/publish discipline: only when the user asks, and the user pushes.
+- Push and pull-request test workflows run per touched service: a change to
+  `uploadserver/` or `chatterino-proxy/` (including its own workflow file)
+  triggers only that service's build/vet/test job. A change touching both runs
+  both.
+- Dependabot checks weekly for Go module and GitHub Actions updates and opens
+  grouped PRs. Nothing is approved or merged automatically — dependency updates
+  are reviewed and merged manually.
 - Versions live **only in git tags**; there is no version constant in the
   code to bump; where a service needs a version at runtime it is injected
   from the tag at build time (see the service files).
