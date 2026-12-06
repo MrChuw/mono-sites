@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"mime"
 	"net/http"
 	"net/http/httptest"
@@ -107,6 +108,54 @@ func TestServeOpenGraphVideoAndEscaping(t *testing.T) {
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("og page missing %q: %s", want, body)
+		}
+	}
+}
+
+func TestServeOpenGraphEscapesUserInput(t *testing.T) {
+	setupService(t)
+	// System mime.types files can map .webm to audio/webm; pin the type so
+	// the og:video tags are emitted on every runner.
+	mime.AddExtensionType(".webm", "video/webm")
+	h := ServeFileHandler(nil)
+
+	// The request Host and file name are reflected into the OG page. Quotes,
+	// angle brackets and JS syntax used to reach the og:video attribute and
+	// the window.location.replace string unescaped.
+	host := `evil.example"><script>alert(1)</script>`
+	name := `v";alert(1);.webm`
+	seedServedFile(t, name, "fake video")
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "http://i.example.com/"+name, nil)
+	req.Host = host
+	req.Header.Set("User-Agent", "chatterino-api-cache/1.0.0 link-resolver")
+	h(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("code = %d", rec.Code)
+	}
+	body := rec.Body.String()
+
+	if strings.Contains(body, `<script>alert(1)</script>`) || strings.Contains(body, `"><script>`) {
+		t.Errorf("OG page contains raw injected markup: %s", body)
+	}
+	// HTML attributes use entity escaping; the JS redirect is a JSON string
+	// literal, so quotes and angle brackets must be escaped in both contexts.
+	for _, want := range []string{`&#34;`, `&lt;script&gt;`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("OG page missing entity-escaped form %q: %s", want, body)
+		}
+	}
+	target, err := json.Marshal("http://" + host + "/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "window.location.replace(" + string(target) + ");"; !strings.Contains(body, want) {
+		t.Errorf("JS redirect is not a safely escaped string literal; want %q in:\n%s", want, body)
+	}
+	for _, line := range strings.Split(body, "\n") {
+		if strings.Contains(line, `property="og:video" content=`) && strings.Contains(line, `";alert(1);`) {
+			t.Errorf("og:video URL is not escaped: %s", line)
 		}
 	}
 }

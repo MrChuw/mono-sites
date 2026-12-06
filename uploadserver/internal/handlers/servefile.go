@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"html"
 	"mime"
@@ -269,7 +270,17 @@ func serveOpenGraph(w http.ResponseWriter, r *http.Request, fullPath string, inf
     <meta property="og:video" content="%s">
     <meta property="og:video:type" content="%s">
     <meta property="og:video:width" content="1280">
-    <meta property="og:video:height" content="720">`, videoURL, mimeType)
+    <meta property="og:video:height" content="720">`,
+			html.EscapeString(videoURL), html.EscapeString(mimeType))
+	}
+
+	// The redirect target is built from the request Host and URL path, both
+	// attacker-controlled. Encode it as a JSON string literal so quotes,
+	// backslashes and "</script>" cannot break out of the JS string context.
+	redirectURL := fmt.Sprintf("%s://%s/%s", scheme, r.Host, cleanPath)
+	redirectJSON, err := json.Marshal(redirectURL)
+	if err != nil {
+		redirectJSON = []byte(`"about:blank"`)
 	}
 
 	titleEscaped := html.EscapeString(title)
@@ -287,9 +298,9 @@ func serveOpenGraph(w http.ResponseWriter, r *http.Request, fullPath string, inf
     %s
 </head>
 <body>
-    <script>window.location.replace("%s://%s/%s");</script>
+    <script>window.location.replace(%s);</script>
 </body>
-</html>`, titleEscaped, imageEscaped, descEscaped, videoTags, scheme, r.Host, cleanPath)
+</html>`, titleEscaped, imageEscaped, descEscaped, videoTags, redirectJSON)
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate")
