@@ -27,8 +27,6 @@ is a user decision.
   `-ldflags` (`ARG VERSION` in the Dockerfile, `build-args` in the tag-triggered
   workflow). Local builds report `dev`. Keep the `-X` path in sync with the
   module name if it ever changes; no manual version bumps.
-- Dockerfile `EXPOSE` says 8080, but the service listens on `PORT` (default
-  8000). `EXPOSE` is cosmetic here — don't mass-correct it.
 - READMEs are the only documentation and the user writes them casually — keep
   `README.md` honest when endpoints or defaults change, but don't rewrite its
   voice.
