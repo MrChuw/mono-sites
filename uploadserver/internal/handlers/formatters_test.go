@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"mime"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -83,6 +84,9 @@ func TestServeFileBParamSkipsCDNRedirect(t *testing.T) {
 
 func TestServeOpenGraphVideoAndEscaping(t *testing.T) {
 	setupService(t)
+	// System mime.types files can map .webm to audio/webm; pin the type so
+	// the video tags and animated preview link are environment-independent.
+	mime.AddExtensionType(".webm", "video/webm")
 	config.ForwardedProto = "https"
 	name := `weird"&<.webm`
 	seedServedFile(t, name, "fake video")

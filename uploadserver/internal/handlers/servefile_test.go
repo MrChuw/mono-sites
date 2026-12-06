@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"mime"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -251,6 +252,9 @@ func TestServePreviewMissingTimesOut(t *testing.T) {
 
 func TestServeOpenGraphAlwaysSendsPreviewLink(t *testing.T) {
 	client := setupService(t)
+	// System mime.types files can map .webm to audio/webm; pin the type so
+	// this test does not depend on the runner's MIME database.
+	mime.AddExtensionType(".webm", "video/webm")
 	h := ServeFileHandler(client)
 
 	seedServedFile(t, "vid123.webm", "fake video bytes")

@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"encoding/binary"
 	"fmt"
 	"math"
 	"os"
@@ -160,8 +161,58 @@ func generateTestVideo(t *testing.T, path, size string, seconds float64) {
 	}
 }
 
+// parseAnimatedWebp reads the RIFF container directly: some ffmpeg builds can
+// neither probe nor decode animated WebP, so tests cannot rely on ffprobe here.
+func parseAnimatedWebp(path string) (int, int, int, []float64, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 0, 0, 0, nil, err
+	}
+	if len(data) < 12 || string(data[:4]) != "RIFF" || string(data[8:12]) != "WEBP" {
+		return 0, 0, 0, nil, fmt.Errorf("not a RIFF/WEBP file: %q", path)
+	}
+	uint24 := func(b []byte) int { return int(b[0]) | int(b[1])<<8 | int(b[2])<<16 }
+
+	w, h, frames := 0, 0, 0
+	var delays []float64
+	for pos := 12; pos+8 <= len(data); {
+		chunk := string(data[pos : pos+4])
+		size := int(binary.LittleEndian.Uint32(data[pos+4 : pos+8]))
+		end := pos + 8 + size
+		if end > len(data) {
+			break
+		}
+		payload := data[pos+8 : end]
+		switch chunk {
+		case "VP8X":
+			if len(payload) >= 10 {
+				w = uint24(payload[4:7]) + 1
+				h = uint24(payload[7:10]) + 1
+			}
+		case "ANMF":
+			frames++
+			if len(payload) >= 15 {
+				delays = append(delays, float64(uint24(payload[12:15]))/1000)
+			}
+		}
+		pos = end + (size & 1) // RIFF chunks are word-aligned
+	}
+	if w == 0 || h == 0 || frames == 0 || len(delays) == 0 {
+		return 0, 0, 0, nil, fmt.Errorf("no animated WebP canvas/frames in %q", path)
+	}
+	return w, h, frames, delays, nil
+}
+
 func probeWebp(t *testing.T, path string) (int, int, int) {
 	t.Helper()
+	if strings.HasSuffix(strings.ToLower(path), ".webp") {
+		w, h, frames, _, err := parseAnimatedWebp(path)
+		if err != nil {
+			t.Fatalf("parsing %s: %v", path, err)
+		}
+		return w, h, frames
+	}
+
 	out, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0",
 		"-count_frames", "-show_entries", "stream=width,height,nb_read_frames",
 		"-of", "csv=p=0", path).Output()
@@ -172,10 +223,10 @@ func probeWebp(t *testing.T, path string) (int, int, int) {
 	if len(parts) != 3 {
 		t.Fatalf("unexpected ffprobe output: %q", string(out))
 	}
-	w, errW := strconv.Atoi(parts[0])
-	h, errH := strconv.Atoi(parts[1])
-	frames, errF := strconv.Atoi(parts[2])
-	if errW != nil || errH != nil || errF != nil {
+	w, errW := strconv.Atoi(strings.TrimSpace(parts[0]))
+	h, errH := strconv.Atoi(strings.TrimSpace(parts[1]))
+	frames, errF := strconv.Atoi(strings.TrimSpace(parts[2]))
+	if errW != nil || errH != nil || errF != nil || w <= 0 || h <= 0 || frames <= 0 {
 		t.Fatalf("unexpected ffprobe output: %q", string(out))
 	}
 	return w, h, frames
@@ -183,6 +234,17 @@ func probeWebp(t *testing.T, path string) (int, int, int) {
 
 func frameDelay(t *testing.T, path string) float64 {
 	t.Helper()
+	if strings.HasSuffix(strings.ToLower(path), ".webp") {
+		_, _, _, delays, err := parseAnimatedWebp(path)
+		if err != nil {
+			t.Fatalf("parsing %s: %v", path, err)
+		}
+		if delays[0] <= 0 {
+			t.Fatalf("no frame duration in %s", path)
+		}
+		return delays[0]
+	}
+
 	out, err := exec.Command("ffmpeg", "-hide_banner", "-i", path, "-vf", "showinfo",
 		"-f", "null", "-").CombinedOutput()
 	if err != nil {
@@ -282,6 +344,41 @@ func TestOptimizeWebpSmallSourceStaysNative(t *testing.T) {
 	}
 	if w*h*frames*4 > previewMaxDecodedBytes {
 		t.Fatalf("preview exceeds chatterino budget")
+	}
+}
+
+func TestParseAnimatedWebp(t *testing.T) {
+	setupDirs(t)
+	webpDir := filepath.Join(config.ThumbDir, "w")
+	if err := os.MkdirAll(webpDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	source := filepath.Join(config.UploadDir, "clip.mp4")
+	generateTestVideo(t, source, "160x90", 1.0)
+
+	out, err := optimizeWebp(source, webpDir, "clip")
+	if err != nil {
+		t.Fatalf("optimizeWebp: %v", err)
+	}
+	w, h, frames, delays, err := parseAnimatedWebp(out)
+	if err != nil {
+		t.Fatalf("parseAnimatedWebp: %v", err)
+	}
+	if w != 160 || h != 90 || frames != 20 || len(delays) != 20 {
+		t.Fatalf("parsed %dx%d @ %d frames (%d delays), want 160x90 @ 20", w, h, frames, len(delays))
+	}
+	for i, delay := range delays {
+		if math.Abs(delay-0.05) > 1e-9 {
+			t.Fatalf("delay[%d] = %v, want 0.05", i, delay)
+		}
+	}
+
+	bad := filepath.Join(t.TempDir(), "bad.webp")
+	if err := os.WriteFile(bad, []byte("not a webp"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, _, err := parseAnimatedWebp(bad); err == nil {
+		t.Fatal("invalid WebP should be rejected")
 	}
 }
 
