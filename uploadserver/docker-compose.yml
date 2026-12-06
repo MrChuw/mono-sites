@@ -23,7 +23,7 @@ services:
             - ${PWD}/uploads:/app/uploads
             - ./db:/app/db
         ports:
-            - "8000:8000"
+            - "18000:8000"
         networks:
             - caddy
         restart: unless-stopped

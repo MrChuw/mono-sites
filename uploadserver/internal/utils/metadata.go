@@ -70,7 +70,7 @@ func fallbackReprocess(path string, fileType string) error {
 
 		inputPath := path
 		if ext == ".jpg" || ext == ".jpeg" || ext == ".tif" || ext == ".tiff" || ext == ".heic" {
-			inputPath = path + "[autorot=true]"
+			inputPath = path + "[autorotate=true]"
 		}
 
 		outputPath := tmpPath + "[strip=true]"

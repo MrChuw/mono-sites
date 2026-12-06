@@ -4,6 +4,7 @@ import (
 	"context"
 	"image"
 	"image/color"
+	"image/jpeg"
 	"image/png"
 	"os"
 	"os/exec"
@@ -75,6 +76,54 @@ func TestStripPNGMetadata(t *testing.T) {
 	defer f.Close()
 	if _, err := png.Decode(f); err != nil {
 		t.Errorf("stripped file is not a valid PNG: %v", err)
+	}
+}
+
+func TestFallbackReprocessJPEGAutorotates(t *testing.T) {
+	setupDirs(t)
+	path := filepath.Join(config.UploadDir, "rotated.jpg")
+
+	img := image.NewRGBA(image.Rect(0, 0, 8, 16))
+	for y := range 16 {
+		for x := range 8 {
+			img.Set(x, y, color.RGBA{R: uint8(x * 30), G: uint8(y * 15), B: 200, A: 255})
+		}
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := jpeg.Encode(f, img, nil); err != nil {
+		f.Close()
+		t.Fatal(err)
+	}
+	f.Close()
+
+	// Orientation 6 is a 90-degree clockwise rotation; vips must apply it
+	// when the fallback passes autorotate=true (not the invalid autorot=true).
+	cmd := exec.Command("exiftool", "-overwrite_original", "-n", "-Orientation=6", path)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("planting orientation: %v (%s)", err, out)
+	}
+	if got := exifTag(t, path, "Orientation"); got != "Rotate 90 CW" {
+		t.Fatalf("orientation not planted: %q", got)
+	}
+
+	if err := fallbackReprocess(path, "image/jpeg"); err != nil {
+		t.Fatalf("fallbackReprocess: %v", err)
+	}
+
+	out, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer out.Close()
+	rotated, err := jpeg.Decode(out)
+	if err != nil {
+		t.Fatalf("decoding reprocessed jpeg: %v", err)
+	}
+	if w, h := rotated.Bounds().Dx(), rotated.Bounds().Dy(); w != 16 || h != 8 {
+		t.Fatalf("dimensions %dx%d, want 16x8 after autorotation", w, h)
 	}
 }
 
