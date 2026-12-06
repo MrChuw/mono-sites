@@ -15,13 +15,14 @@ go test ./... -count=1
 
 ## Tests
 
-Anything that adds or changes uploadserver behavior ships with tests covering
-it, in the same change — tests are part of the change, not a follow-up. Stdlib
-`testing` only (no test framework), throwaway temp-dir SQLite and temp config
-dirs, never the live DB, `uploads/`, or running services. New endpoints get
-handler tests through the real middleware chain; new stats counters get
-before/after delta assertions. Bug fixes land with a test that reproduces the
-bug.
+Anything that adds, changes, or fixes uploadserver behavior ships with tests
+covering it, in the same change — tests are part of the change, not a
+follow-up. Stdlib `testing` only (no test framework), throwaway temp-dir SQLite
+and temp config dirs, never the live DB, `uploads/`, or running services. New
+endpoints get handler tests through the real middleware chain; new stats
+counters get before/after delta assertions. Bug fixes land with a test that
+reproduces the bug. Extra coverage for existing, untouched code is added only
+when the user explicitly asks.
 
 ## Config and local state
 

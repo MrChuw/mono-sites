@@ -38,10 +38,11 @@ The gates for commits that change a Go service:
 
 ```bash
 go build ./... && go vet ./...        # inside every touched service dir
+go test ./... -count=1                # inside every service with tests
 git status --short                    # must show zero secrets/live data
 ```
 
-Service-specific test suites and gates live in that service's `AGENTS.md`.
+Per-service test rules and details live in that service's `AGENTS.md`.
 Prototype folders have no gates; keep them lightweight and don't invent a test
 framework unasked.
 
@@ -175,7 +176,10 @@ Exactly two rules govern untracked work in this repo:
 7. **Language.** English always — code, comments, READMEs, commit messages —
    even when the file already contains PT-BR text; don't add PT-BR alongside
    historical remnants and don't translate them unasked.
-8. **Behavior changes need tests.** A change to a service's behavior ships
-   with tests in the same change when that service has a suite; bug fixes land
-   with a test that reproduces the bug. The exact test rules and gates live in
-   that service's `AGENTS.md`.
+8. **Additions and modifications need tests.** Every new feature, added
+   behavior, modification, or bug fix ships with tests in the same change — in
+   every service, including creating a stdlib suite where one doesn't exist
+   yet. Stdlib `testing` only; temp dirs and fake servers, never live data or
+   services. Testing existing, untouched code is a one-off done only when
+   explicitly asked — don't expand coverage of old code unasked. Per-service
+   details live in that service's `AGENTS.md`.

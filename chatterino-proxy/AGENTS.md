@@ -11,9 +11,15 @@ it, so never rename it to "clean it up".
 ```bash
 go build ./...
 go vet ./...
+go test ./... -count=1
 ```
 
-There is no test suite yet — don't invent one unasked.
+## Tests
+
+Stdlib `testing` only (no framework), with `httptest` fake upstreams and temp
+config files — no live services or real network. Every addition, modification,
+or bug fix ships with tests in the same change. Extra coverage for existing,
+untouched code is added only when the user explicitly asks.
 
 ## Config
 
